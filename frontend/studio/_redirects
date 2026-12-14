@@ -1,3 +1,15 @@
-# Cloudflare Pages 路由规则
-# /api/* 由 Functions (functions/api/[[path]].js) 代理
-# 根目录直接 serve index.html，无需重定向
+# Cloudflare Pages 路由说明（本文件当前没有任何重定向规则，仅作注释）
+#
+# 实际生效的路由实现是 _worker.js —— 它位于输出目录根，触发 Pages 高级模式
+# （Advanced mode），统一接管所有请求：
+#   /api/*  → 代理到 env.BACKEND_URL（缺省 https://hui-skill.cn）
+#   /       → 302 重定向到 /studio/
+#   其他    → env.ASSETS 返回静态资源（去掉 /studio 前缀）
+#
+# 依据（Cloudflare 官方文档）：
+#   1. Advanced mode：输出目录存在 _worker.js 时，整个 /functions 目录
+#      （含路由与中间件）会被忽略。
+#   2. Redirects：_redirects 中的规则不作用于由 Pages Functions 处理的请求，
+#      只作用于静态资源响应。
+#
+# 因此不要再把 /api/* 改回 functions/ 实现，也不要在本文件写路由规则。

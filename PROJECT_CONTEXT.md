@@ -14,12 +14,11 @@
 |------|------|
 | `frontend/studio/index.html` | 主页面（包含 HTML/CSS/JS 全部逻辑） |
 | `frontend/studio/styles.css` | 样式文件 |
-| `frontend/studio/build_mobius.js` | 莫比乌斯环 3D 渲染引擎（Three.js） |
-| `frontend/studio/template.html` | 生成的 HTML 模板（含 Canvas 渲染、UI 层、工具栏） |
-| `frontend/studio/_worker.js` | **Cloudflare Pages Function — 路由总管**（API 代理 + 静态资源 + /studio/ 前缀处理） |
+| `frontend/studio/build_mobius.js` | 概念地图 HTML 构建器：把 rings / emptiness 配置注入 `template.html`，导出 `window.MobiusBuilder`（**不是渲染引擎**） |
+| `frontend/studio/template.html` | 生成产物的模板：Canvas 2D 自绘 + 透视投影渲染、UI 层、工具栏 |
+| `frontend/studio/_worker.js` | **Cloudflare Pages Function（高级模式）— 路由总管**（API 代理 + 静态资源 + /studio/ 前缀处理） |
 | `frontend/studio/preset-data/*.json` | 预设数据集（11 个） |
-| `frontend/studio/_redirects` | Cloudflare Pages 路由规则 |
-| `frontend/studio/functions/api/[[path]].js` | ⚠️ 已废弃 — 被 `_worker.js` 替代，API 代理逻辑已迁移 |
+| `frontend/studio/_redirects` | 仅保留路由说明注释，当前无重定向规则 |
 
 ## 预设数据集
 
@@ -62,7 +61,9 @@ frontend/studio/  ──wrangler pages──>  Cloudflare Pages
 
 | 站点 | 部署 | 文本输入 | 预设数据集 | API 方式 | 路由方式 |
 |------|------|:---:|:---:|------|------|
-| meta-skill.org/studio/ | Cloudflare Pages | ✅ | ✅ | 代理转发 | `_worker.js` (Pages Function) |
+| meta-skill.org/studio/ | Cloudflare Pages | ✅ | ✅ | 代理转发 | `_worker.js` (Pages Function 高级模式) |
+
+> **路由优先级**：`frontend/studio/` 即 Pages 输出目录，根目录存在 `_worker.js` 就进入高级模式（Advanced mode），所有请求（`/api/*`、`/`、静态资源）都由它接管。此模式下 `/functions` 目录会被整体忽略，`_redirects` 的规则也不会作用于 Functions 处理的请求；因此路由只以 `_worker.js` 为准。
 
 ## API 架构
 
@@ -86,7 +87,7 @@ frontend/studio/  ──wrangler pages──>  Cloudflare Pages
 ### 1. Cloudflare Pages Function 请求体转发
 - **根因**: `Request.body` 是 ReadableStream，`await request.text()` 消费后 body 为空，导致后端 JSON 解析失败
 - **修复**: 直接透传 `request.body`，不先读取再重构
-- **文件**: `functions/api/[[path]].js`
+- **文件**: 当时为 `functions/api/[[path]].js`（该文件已删除，等效逻辑现由 `_worker.js` 承担）
 
 ### 2. 自由输入模式切换状态不一致
 - **根因**: 切换文本/URL 输入模式时，之前的数据和生成按钮状态未复位
@@ -117,7 +118,7 @@ frontend/studio/  ──wrangler pages──>  Cloudflare Pages
 - **根因**: 独立 Worker（`deploy/meta-skill/worker.js`）部署后无法使用 `env.ASSETS` 绑定，`/studio/` 下所有静态文件（JSON、JS、CSS）被 Cloudflare Pages SPA fallback 返回 `index.html`，导致 `MIME type ('text/html') is not executable` 错误
 - **表现**: `build_mobius.js` 加载失败 → `MobiusBuilder is not defined`；JSON 数据加载失败 → 模板回退到默认唯识论数据
 - **修复**: 将 Worker 迁移为 Pages Function（`_worker.js`），使用 `env.ASSETS` 直接服务 Pages 静态资源，同时处理 API 代理、根路径重定向、`/studio/` 前缀路由
-- **文件**: 新增 `frontend/studio/_worker.js`；废弃 `deploy/meta-skill/worker.js` 和 `functions/api/[[path]].js`
+- **文件**: 新增 `frontend/studio/_worker.js`；`deploy/meta-skill/worker.js` 已移除，`functions/api/[[path]].js` 已删除（见第 10 条）
 
 ### 8. 四位菲尔兹奖得主数据一致性验证
 - 逐一验证 王虹、邓煜、John Pardon、Jacob Tsimerman 四个模板的 JSON 数据与生成的 HTML 中 DEFAULT_RINGS 概念标签完全一致（0 错配）
@@ -127,6 +128,13 @@ frontend/studio/  ──wrangler pages──>  Cloudflare Pages
 - **根因**: 图例中八卦区域仅显示纯文字符号，无颜色圆点；3D 节点实际使用 `ring.color`（三层颜色）渲染，不存在八卦维度的颜色体系
 - **修复**: 由于八卦信息还在完善中，暂时隐藏八卦图例区域（HTML 注释）
 - **文件**: `frontend/studio/template.html`
+
+### 10. P0 路由清理：删除废弃的 functions/api 代理，统一路由口径
+- **结论**: `_worker.js` 生效，`functions/api/[[path]].js` 从未生效
+- **依据**: Cloudflare Pages Advanced mode 文档——输出目录存在 `_worker.js` 时，整个 `/functions` 目录（含路由与中间件）会被忽略；Redirects 文档——`_redirects` 规则不作用于 Pages Functions 处理的请求；Direct Upload 文档——`_worker.js` 在 Wrangler 与拖拽上传下均受支持
+- **处理**: 删除 `frontend/studio/functions/api/[[path]].js`（及其空目录）；`_redirects` 注释、本文件与 `README.md` 的路由描述统一为 `_worker.js`
+- **顺带修复**: `_worker.js` 根路径重定向由 `Response.redirect('/studio/', 302)` 改为绝对 URL，避免遵循 Fetch 规范的运行时抛 `TypeError: Invalid URL`
+- **同时纠正**: `build_mobius.js` 不是 Three.js 渲染引擎，而是把 rings/emptiness 数据注入 `template.html` 的构建器；实际渲染是 `template.html` 内的 Canvas 2D 自绘 + 透视投影，全仓无 three 依赖
 
 ---
 

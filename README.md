@@ -15,12 +15,13 @@
 
 ## 部署
 
-本项目通过 Cloudflare Pages 部署，静态站点由 `main` 分支驱动。
+本项目通过 Cloudflare Pages（Direct Upload）部署，静态站点由 `main` 分支驱动。
 
 ```
-frontend/studio/   → Cloudflare Pages 静态站点
-deploy/meta-skill/ → Cloudflare Worker API 代理
+frontend/studio/  → Cloudflare Pages 站点目录，同时也是部署输出目录
 ```
+
+站点目录根下的 `_worker.js`（Pages 高级模式）统一处理路由：`/api/*` 反向代理、`/` 重定向到 `/studio/`、其余请求由 `env.ASSETS` 返回静态资源。该模式下 `functions/` 目录会被忽略，已移除。
 
 ## 许可证
 

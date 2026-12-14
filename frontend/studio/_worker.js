@@ -67,7 +67,7 @@ export default {
 
     // === 根路径重定向到 /studio/ ===
     if (pathname === '/') {
-      return Response.redirect('/studio/', 302);
+      return Response.redirect(new URL('/studio/', request.url).toString(), 302);
     }
 
     // === 静态资源：去掉 /studio 前缀后从 ASSETS 获取 ===
